@@ -1,0 +1,145 @@
+\chapter{深度图搜图与实例检索}\label{chap:deep-instance}
+
+\chaptergoal{理解 CNN 特征如何替代手工局部特征，掌握实例检索中的全局描述子、区域聚合、重排序和数据集协议。}
+
+\section{章节导读}
+
+深度图搜图把手工特征替换为神经网络特征。它既继承了传统实例检索对“同一对象、同一地点、同一商品”的关注，也借助分类预训练、度量学习和区域聚合显著提升了特征表达能力。早期研究发现，ImageNet 预训练 CNN 的中间特征已经可以作为强图像描述子\citep{razavian2014cnn}；随后，R-MAC、NetVLAD、DELG、DOLG 等方法进一步把全局语义、局部细节和检索训练目标结合起来\citep{tolias2016rmac,arandjelovic2016netvlad,cao2020unifying,yang2021dolg}。
+
+实例检索\index{实例检索}\index{instance retrieval}追求的是实例级匹配，而不只是类别相同。查询一张巴黎圣母院局部图，系统应找同一建筑的不同视角，而不是所有教堂；查询一个商品图，系统应找同款或近似同款，而不是所有同类商品。这一点决定了实例检索既需要语义鲁棒性，也需要局部细节敏感性。
+
+\section{实例检索和通用文搜图的差别}
+
+通用文搜图通常从文本意图出发，目标是语义相关。例如“红色跑鞋”可以召回不同品牌、不同角度、不同款式的红色跑鞋。实例检索通常从图片出发，目标是同一实例或强视觉对应。例如同一本书封面、同一地标、同一 LOGO、同一工业零件缺陷。
+
+CLIP 一类视觉语言模型很适合作为通用语义检索 baseline，但不能自动替代所有图搜图任务。原因有三点。第一，CLIP 的训练目标主要对齐图文语义，未必保留细粒度几何差异。第二，同类商品或同一地点的局部区别可能只占图像很小区域。第三，实例检索常要求严格去重、版权查重或真伪辨别，错误代价高于普通浏览型搜索。因此工程系统常采用“语义 embedding 粗召回 + 实例特征或局部匹配重排”的组合。
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{实例检索和通用文搜图的核心差异}
+\label{tab:instance-vs-text-image}
+\begin{tabularx}{\textwidth}{p{0.2\textwidth}XX}
+\toprule
+维度 & 实例检索 & 通用文搜图 \\
+\midrule
+查询形态 & 图片、截图、局部裁剪 & 文本为主，也可加图片 \\
+相关性 & 同一对象、地点、商品或近重复 & 语义满足查询即可 \\
+关键能力 & 局部细节、几何一致性、抗裁剪 & 开放词表、属性理解、语义泛化 \\
+常用指标 & mAP、Recall@K、hard protocol & Recall@K、nDCG、人工满意度 \\
+失败风险 & 背景干扰、重复纹理、细粒度混淆 & prompt 歧义、领域偏移、属性遗漏 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{CNN 全局特征}
+
+\subsection{分类预训练特征}
+
+早期深度图搜图常直接使用 ImageNet 预训练 CNN 的中间层或全连接层特征。分类预训练让网络学到边缘、纹理、部件和类别级语义，比手工特征更鲁棒。实践中常见处理包括：选择卷积层或池化层输出，做全局平均池化或最大池化，进行 $L_2$ 归一化，再用余弦相似度或欧氏距离检索。
+
+分类特征的短板是目标不完全一致。分类任务希望同类样本靠近，不关心同类内部的实例差异；实例检索希望同一实例靠近，但同类不同实例要能区分。例如两个不同品牌但外观接近的白色运动鞋，对分类模型可能都只是“shoe”，对商品检索却可能是错误结果。
+
+\subsection{检索专用微调}
+
+检索专用微调通常使用 pair、triplet、contrastive loss 或 ranking loss，让相关图片距离更近，不相关图片距离更远。Radenovic 等人利用三维重建和地标图像自动挖掘训练数据，减少人工标注依赖，并对 CNN 检索模型进行微调\citep{radenovic2018fine}。这类方法说明，检索训练数据的构造方式和 loss 同样重要。
+
+训练时要关注三个细节。第一，负样本不能太容易，否则模型学不到边界；第二，hard negative 不能全是噪声，否则训练会不稳定；第三，batch 采样影响很大，因为很多对比学习和排序损失只在 batch 内比较样本。工程上应把训练集版本、挖负样本策略和 batch 构造写入实验记录。
+
+\subsection{池化、归一化和白化}
+
+全局描述子不是简单取网络输出。池化方式会改变特征关注区域，归一化会改变相似度尺度，白化会压制冗余维度。常见实践包括 MAC、SPoC、GeM、R-MAC 和 PCA whitening。对初学者来说，最重要的原则是不要只记录模型名称，还要记录图像输入尺寸、特征层、池化方式、输出维度和归一化策略。
+
+\section{局部区域聚合}
+
+\subsection{R-MAC}
+
+R-MAC（Regional Maximum Activations of Convolutions）\index{R-MAC}使用多尺度区域最大激活聚合，增强了 CNN 特征的局部对象表达能力\citep{tolias2016rmac}。它把图像划分为多个重叠区域，对每个区域提取描述子，再聚合成整图向量。相比单一全局池化，R-MAC 更适合目标只占局部区域的实例检索。
+
+R-MAC 的思想和传统局部特征一脉相承：不要假设整张图都是查询对象。商品图、地标图和截图经常包含背景、边框、文字或遮挡，区域级聚合能降低背景支配问题。
+
+\subsection{NetVLAD}
+
+NetVLAD\index{NetVLAD}把 VLAD 思想做成可微模块，在视觉地点识别中表现突出\citep{arandjelovic2016netvlad}。传统 VLAD 先抽局部描述子、再对聚类中心做残差聚合；NetVLAD 则把软分配和残差聚合放入网络，允许端到端训练。它特别适合地点检索，因为同一地点在视角、季节、光照变化下仍保留某些稳定局部结构。
+
+\subsection{DELF、DELG 与 DOLG}
+
+DELF 使用注意力机制选择有辨识度的局部特征，用于大规模图片检索\citep{noh2017large}。DELG 进一步统一全局和局部特征，兼顾快速召回和精细匹配\citep{cao2020unifying}。DOLG 强调正交融合局部与全局信息，减少两类信息的冗余\citep{yang2021dolg}。
+
+这些方法共同说明：实例检索很难只靠一个全局向量解决全部问题。全局向量适合快速召回，局部特征适合精排和几何校验；二者的组合通常比单独使用任何一种更稳。
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{深度实例检索代表方法的工程取向}
+\label{tab:deep-instance-methods}
+\begin{tabularx}{\textwidth}{p{0.14\textwidth}p{0.22\textwidth}X}
+\toprule
+方法 & 核心思想 & 工程适用边界 \\
+\midrule
+CNN 全局特征 & 直接使用分类预训练描述子 & baseline 简单，但实例区分能力有限。\\
+R-MAC & 多尺度区域聚合 & 适合对象占局部区域的图搜图。\\
+NetVLAD & 可微 VLAD 聚合 & 适合地点识别和场景级实例检索。\\
+DELF/DELG & 注意力局部特征加全局特征 & 适合高精度实例检索，计算和存储成本更高。\\
+DOLG & 局部和全局正交融合 & 适合需要兼顾语义和细节的地标检索。\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{重排序和查询扩展}
+
+\subsection{局部匹配重排序}
+
+全局向量召回 Top-$K$ 候选后，可以对查询图和候选图做局部特征匹配，统计匹配数量、匹配质量和几何一致性。这个阶段通常只处理几十到几百个候选，因此可以使用比召回阶段更贵的特征和算法。对于地标、商品同款、封面查重和图像版权场景，局部匹配重排序往往能显著降低假阳性。
+
+\subsection{几何验证}
+
+几何验证延续了第~\ref{chap:traditional-cbir}~章的空间验证思想。区别在于，局部特征可以来自 CNN、注意力模块或 transformer patch，而不再局限于 SIFT。几何验证适合平面或刚性对象，不适合形变强的服饰、食品和开放语义图片。判断是否使用几何验证时，应先问相关性定义是否要求“空间上对应”。
+
+\subsection{查询扩展}
+
+深度实例检索也常使用查询扩展。做法可以是对 Top-$K$ 候选的全局向量求平均，也可以用局部匹配确认高置信候选后再扩展。查询扩展能提高召回，但也可能引入漂移。工程上应保留扩展前后的结果，便于在错误分析中判断提升或退化来自哪里。
+
+\section{数据集与评测协议}
+
+\subsection{ROxford/RParis}
+
+Revisited Oxford 和 Revisited Paris 数据集强调更严格的标注和评测协议，是实例检索常用基准\citep{radenovic2018revisiting,roxfordRparisDataset}。它们提供 easy、medium、hard 等评测设置，能区分简单视角匹配和困难遮挡、尺度、视角变化。论文报告结果时必须说明使用哪个协议，否则分数不可比较。
+
+\subsection{Google Landmarks}
+
+Google Landmarks v2\index{Google Landmarks v2}规模更大、噪声更高，更接近真实地标检索场景\citep{weyand2020google,googleLandmarksDataset}。它既可以用于检索，也可以用于识别。这个数据集提醒我们：真实系统中的标签并不完美，同一地标可能有多种视角、多个子区域和大量旅游照片噪声。
+
+\subsection{评测记录}
+
+实例检索评测应至少记录四类信息：数据集和协议，模型和特征配置，索引和重排序配置，效果和成本指标。只报告 mAP 不够，因为一个高 mAP 方法可能依赖很重的局部特征重排序，在线延迟无法接受。第~\ref{chap:problem-metrics}~章的可复现实验表可以直接用于本章方法。
+
+\section{领域迁移}
+
+地标检索方法迁移到其他领域时，常见问题并不相同。商品检索关注细粒度属性、款式和拍摄角度；医学相似病例检索关注病灶形态和标注一致性；遥感检索关注尺度、旋转和季节变化；工业视觉关注缺陷小区域、反光材质和低样本。迁移时不要只换数据集，应重新定义相关性、采样 hard negative，并评估误差类型。
+
+领域迁移的保守路线是先使用通用 embedding 建立 baseline，再加入领域内微调和局部重排序。这样可以明确每一步的收益：是语义召回变好、实例区分变好，还是只是 Top-$K$ 排序变好。
+
+\section{失败模式和排查 checklist}
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{深度实例检索常见失败模式}
+\label{tab:deep-instance-failure}
+\begin{tabularx}{\textwidth}{p{0.2\textwidth}XX}
+\toprule
+失败模式 & 表现 & 排查方向 \\
+\midrule
+背景支配 & 返回背景相似但对象不同的图 & 裁剪对象、区域聚合、检测框特征。\\
+同类混淆 & 类别正确但不是同一实例 & hard negative、度量学习、局部匹配。\\
+极端视角 & 同一对象因视角变化召不回 & 数据增强、多视角训练、查询扩展。\\
+重复纹理 & 墙面、窗格、布料导致误匹配 & 几何验证、降低高频局部模式权重。\\
+近重复污染 & 训练和测试中出现重复图片 & 去重、分组划分、泄漏检查。\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+上线前至少检查以下问题：Top-100 召回是否包含真相关；局部重排序是否真的提升 Top-10；查询扩展是否引入漂移；hard negative 是否来自目标业务域；训练集、验证集和测试集是否有近重复泄漏；延迟预算是否允许局部特征抽取和几何验证。
+
+\engineeringnote{实例检索不是“把图像丢进任意 embedding 模型再搜最近邻”。真正的系统要同时处理相关性定义、特征粒度、重排序成本、数据泄漏和领域 hard negative。}

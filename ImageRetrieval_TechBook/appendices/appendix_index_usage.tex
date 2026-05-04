@@ -1,0 +1,14 @@
+\chapter{索引使用说明}
+
+本项目使用 \texttt{imakeidx} 生成索引，并通过项目内的 \path{tools\zhmakeindex.exe} 进行中文拼音排序。完整编译顺序为：
+
+\begin{lstlisting}[language=bash]
+xelatex main
+bibtex main
+makeindex main
+tools\zhmakeindex.exe main
+xelatex main
+xelatex main
+\end{lstlisting}
+
+如果没有生成索引，先确认 \path{main.idx}，再确认 \path{tools\zhmakeindex.exe} 能够运行。索引不是正文内容的依赖项，但它能显著提高技术书作为参考资料的可用性。

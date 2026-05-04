@@ -1,0 +1,23 @@
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[
+  node distance=12mm,
+  box/.style={draw, rounded corners=2pt, align=center, minimum width=2.6cm, minimum height=0.9cm, fill=teal!7},
+  arr/.style={-Latex, thick}
+]
+\node[box] (log) {查询日志\\曝光/点击};
+\node[box, right=of log] (sample) {样本构造\\正负样本};
+\node[box, right=of sample] (eval) {离线评测\\指标看板};
+\node[box, below=of eval] (deploy) {灰度发布\\回滚策略};
+\node[box, left=of deploy] (online) {在线监控\\P95/错误率};
+\node[box, left=of online] (label) {人工抽检\\失败归因};
+\draw[arr] (log) -- (sample);
+\draw[arr] (sample) -- (eval);
+\draw[arr] (eval) -- (deploy);
+\draw[arr] (deploy) -- (online);
+\draw[arr] (online) -- (label);
+\draw[arr] (label) -- (log);
+\end{tikzpicture}
+\caption{从日志到评测、发布和失败归因的工程闭环}
+\label{fig:monitoring-loop}
+\end{figure}

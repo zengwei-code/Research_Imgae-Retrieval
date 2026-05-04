@@ -1,0 +1,103 @@
+% !TEX program = xelatex
+% 图片检索技术书：zhbook 主入口
+
+\documentclass[openany,twoside,zihao=-4]{zhbook}
+
+\title{图片检索：算法、模型与工程实践}
+\subtitle{从表示学习到向量系统的技术书骨架}
+\author{ZengWei}
+\date{2026年5月}
+\version{0.1}
+\bioinfo{项目}{Research\_Imgae-Retrieval}
+
+\newcommand{\plogo}{\fbox{\sffamily IR}}
+\extrainfo{\plogo \\[8pt] 自用研究书稿}
+
+\setmainfont{Times New Roman}
+\setsansfont{Arial}
+\setmonofont{Courier New}
+
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,fit,calc,shapes.geometric,shapes.misc,matrix}
+\usepackage{listings}
+\usepackage{xcolor}
+\hypersetup{hidelinks}
+
+\bibliographystyle{gbt7714-numerical}
+\usepackage[numbers,sort&compress]{natbib}
+\def\bibfont{\small}
+\setlength{\bibsep}{6pt plus 2pt minus 2pt}
+
+\usepackage[noautomatic]{imakeidx}
+\makeindex[columns=2,intoc=true,title={索~~引}]
+
+\lstdefinestyle{ircode}{
+  basicstyle=\ttfamily\small,
+  breaklines=true,
+  columns=fullflexible,
+  frame=single,
+  framerule=0.3pt,
+  rulecolor=\color{black!35},
+  keywordstyle=\color{blue!60!black},
+  commentstyle=\color{green!40!black},
+  stringstyle=\color{red!50!black}
+}
+\lstset{style=ircode}
+
+\newcommand{\term}[2]{#1（\emph{#2}）\index{#1}\index{#2}}
+\newcommand{\needwrite}[1]{\par\noindent\textbf{后续写作 TODO：}#1\par}
+\newcommand{\chaptergoal}[1]{\par\noindent\textbf{学习目标：}#1\par}
+\newcommand{\engineeringnote}[1]{\par\noindent\textbf{工程提示：}#1\par}
+
+\newcommand{\nameditem}[3][]{
+\noindent\hspace{2em}\makebox[0.2\textwidth][l]{#2}{{#3}
+\hfill\makebox[0.2\textwidth][l]{#1}\hspace*{2em}}\par}
+
+\newcommand*{\dif}{\mathop{}\!\mathrm{d}}
+\newcommand{\RR}{\ensuremath{\mathbb{R}}}
+\newcommand{\norm}[1]{\left\lVert#1\right\rVert}
+\newcommand{\red}[1]{\textcolor{red}{#1}}
+
+\begin{document}
+
+\maketitle
+
+\frontmatter
+\input{frontmatter/preface}
+\maketoc
+\makelof
+\makelot
+\input{frontmatter/denotation}
+\input{frontmatter/glossary}
+
+\mainmatter
+\input{chapters/chap01_introduction}
+\input{chapters/chap02_representation}
+\input{chapters/chap03_problem_metrics}
+\input{chapters/chap04_traditional_cbir}
+\input{chapters/chap05_deep_instance_retrieval}
+\input{chapters/chap06_text_image_pretraining}
+\input{chapters/chap07_composed_retrieval}
+\input{chapters/chap08_unified_multimodal_retrieval}
+\input{chapters/chap09_ann_vector_index}
+\input{chapters/chap10_system_architecture}
+\input{chapters/chap11_ranking_fusion_feedback}
+\input{chapters/chap12_datasets_experiments}
+\input{chapters/chap13_minimal_practice}
+\input{chapters/chap14_research_roadmap}
+
+\appendix
+\input{appendices/appendix_reading_order}
+\input{appendices/appendix_paper_template}
+\input{appendices/appendix_engineering_checklist}
+\input{appendices/appendix_index_usage}
+
+\nocite{*}
+\bibliography{reference}
+
+\backmatter
+\clearpage
+\printindex
+\input{frontmatter/epilogue}
+
+\end{document}

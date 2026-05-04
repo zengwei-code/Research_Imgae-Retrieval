@@ -1,0 +1,72 @@
+\chapter{研究路线图}\label{chap:roadmap}
+
+\chaptergoal{为后续深入研究提供方向地图，明确哪些问题偏算法、哪些问题偏数据、哪些问题偏系统。}
+
+\section{章节导读}
+
+图片检索的研究方向很多。初学者不应试图同时追所有热点，而应该先选择一个任务、一个数据集和一个可复现 baseline，再围绕失败案例提出问题。
+
+\section{领域检索}
+
+\subsection{商品检索}
+
+关注细粒度属性、同款、搭配、库存和价格过滤。
+
+\subsection{医学检索}
+
+关注安全性、标注一致性、隐私、病灶区域和可解释性。
+
+\subsection{遥感检索}
+
+关注尺度变化、地理位置、季节变化、多光谱数据和区域级检索。
+
+\section{细粒度与长尾}
+
+\subsection{细粒度属性}
+
+颜色、材质、款式、局部结构和品牌标识常常决定检索成败。
+
+\subsection{长尾数据}
+
+长尾类别样本少，通用模型可能缺乏领域知识。需要 hard negative、数据增强和主动学习。
+
+\section{高效索引}
+
+\subsection{压缩}
+
+研究如何在保持召回的同时减少内存和磁盘。
+
+\subsection{过滤}
+
+研究向量搜索和结构化过滤的联合优化。
+
+\section{多模态大模型检索}
+
+\subsection{生成式查询理解}
+
+大模型可以把用户自然语言改写成更适合检索的 query，也可能引入幻觉和不稳定性。
+
+\subsection{可解释检索}
+
+可解释性要求系统说明为什么返回某张图，哪些视觉区域或文本属性起作用。
+
+\section{论文阅读路线}
+
+\subsection{第一阶段}
+
+读 CBIR、SIFT、Video Google、VLAD、PQ，理解传统检索结构。
+
+\subsection{第二阶段}
+
+读 R-MAC、NetVLAD、DELG、DOLG、ROxford/RParis，理解深度实例检索。
+
+\subsection{第三阶段}
+
+读 CLIP、ALIGN、BLIP、OpenCLIP、SigLIP、SigLIP 2，理解视觉语言预训练。
+
+\subsection{第四阶段}
+
+读 HNSW、FAISS、DiskANN、ScaNN 和向量数据库文档，理解工程可扩展性。
+
+\needwrite{后续为每条研究方向增加“入门论文 5 篇、复现实验 1 个、开放问题 3 个”。}
+

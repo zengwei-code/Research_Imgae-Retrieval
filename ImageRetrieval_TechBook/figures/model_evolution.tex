@@ -1,0 +1,24 @@
+\begin{figure}[htbp]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[
+  event/.style={draw, align=center, minimum width=2.1cm, minimum height=0.85cm, fill=orange!8},
+  arr/.style={-Latex, thick}
+]
+\node[event] (cbir) {CBIR\\颜色/纹理};
+\node[event, right=7mm of cbir] (local) {局部特征\\SIFT/BoW};
+\node[event, right=7mm of local] (agg) {聚合编码\\VLAD/Fisher/PQ};
+\node[event, right=7mm of agg] (cnn) {深度特征\\CNN/R-MAC};
+\node[event, right=7mm of cnn] (vlm) {视觉语言\\CLIP/ALIGN};
+\node[event, right=7mm of vlm] (unified) {统一检索\\VLM/RAG};
+
+\draw[arr] (cbir) -- (local);
+\draw[arr] (local) -- (agg);
+\draw[arr] (agg) -- (cnn);
+\draw[arr] (cnn) -- (vlm);
+\draw[arr] (vlm) -- (unified);
+\end{tikzpicture}
+}
+\caption{图片检索方法从手工特征到视觉语言模型的演进}
+\label{fig:model-evolution}
+\end{figure}

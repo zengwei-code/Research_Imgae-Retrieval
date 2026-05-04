@@ -1,0 +1,20 @@
+\chapter{工程 Checklist}
+
+\section{上线前}
+
+\begin{itemize}
+  \item 明确查询类型、相关性定义、失败容忍度和业务约束。
+  \item 固定编码模型版本、预处理版本、向量维度和距离函数。
+  \item 在同一评测集上比较精确 kNN、HNSW、IVF 和 IVFPQ。
+  \item 分别记录 Recall@K、P95/P99 延迟、索引大小、构建时间和更新延迟。
+  \item 准备回滚索引、旧模型服务和查询降级策略。
+\end{itemize}
+
+\section{上线后}
+
+\begin{itemize}
+  \item 监控查询量、错误率、超时率、空结果率、召回候选数分布。
+  \item 按类目、语言、时间、用户群体拆分效果指标。
+  \item 周期性抽样失败案例，标注“模型误判、索引漏召、过滤过严、数据缺失、业务规则冲突”。
+\end{itemize}
+

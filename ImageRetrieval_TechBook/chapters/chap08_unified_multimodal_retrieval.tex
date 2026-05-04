@@ -1,0 +1,136 @@
+\chapter{多模态统一检索}\label{chap:unified}
+
+\chaptergoal{理解从单一图片检索走向统一多模态检索的趋势，掌握 M-BEIR/UniIR、网页检索、文档检索和多模态 RAG 的关系。}
+
+\section{章节导读}
+
+真实知识库往往不只包含图片，还包含网页、PDF、截图、表格、图表、视频帧、商品对象和文本段落。统一多模态检索（unified multimodal retrieval）\index{统一多模态检索}\index{unified multimodal retrieval}希望用一套接口处理多种查询和多种候选对象。它不是把所有内容粗暴塞进同一个向量库，而是把对象 schema、模态编码、索引字段、过滤条件、评测任务和下游消费方式统一起来。
+
+这一章承接第~\ref{chap:composed}~章。组合检索解决的是“一个查询里有多种输入”；统一多模态检索进一步解决“查询和候选都可能有多种形态”。M-BEIR/UniIR 把多种多模态检索任务统一到同一训练和评测框架中，适合作为本章的研究入口\citep{wei2023uniir}。
+
+\section{统一检索的对象}
+
+\subsection{多类型查询}
+
+查询可以是文本、图片、截图、语音转写、结构化条件，或这些输入的组合。用户可能输入“找这张图里同款台灯的说明书”，也可能上传一页 PDF 截图并问“这里的公式来自哪篇论文”。统一检索系统不能假设查询只有一种主模态，而要先做查询解析：识别输入类型、语言、图片区域、OCR 文本、结构化过滤条件和权限上下文。
+
+\subsection{多类型候选}
+
+候选可以是图片、文档页、网页块、表格、视频片段、商品对象或知识库实体。候选对象常常需要同时保存原始内容、向量、OCR、caption 和元数据。一个商品对象可能有标题、图片、属性表、评论摘要和库存信息；一个 PDF 页面可能有正文、公式、图表、版面位置和页码；一个视频片段可能有关键帧、字幕、时间戳和音频转写。
+
+\subsection{统一对象 schema}
+
+统一检索的第一步是定义对象 schema\index{schema}。下面是一个适合书中实验和工程设计的最小 schema：
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{统一多模态检索对象 schema 示例}
+\label{tab:unified-schema}
+\begin{tabularx}{\textwidth}{p{0.22\textwidth}p{0.18\textwidth}X}
+\toprule
+字段 & 类型 & 说明 \\
+\midrule
+\texttt{object\_id} & string & 全局唯一对象 ID。\\
+\texttt{modality} & enum & image、text、pdf\_page、web\_block、table、video\_clip 等。\\
+\texttt{content\_uri} & string & 原始内容或切片文件位置。\\
+\texttt{text} & string & 标题、正文、OCR、caption 或字幕。\\
+\texttt{vector\_fields} & map & 不同模型生成的向量，如 image、text、layout。\\
+\texttt{metadata} & map & 来源、时间、类别、语言、页码、价格等过滤字段。\\
+\texttt{acl} & list & 租户、用户、角色或文档权限。\\
+\texttt{version} & string & 内容版本、模型版本和索引版本。\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+这个 schema 的关键不是字段多，而是让检索链路能回答三个问题：对象是什么，能被谁看到，用什么证据排序。没有统一 schema，后续的多路召回、过滤、rerank 和监控都会变成临时拼接。
+
+\section{模型路线}
+
+\subsection{双塔和多塔}
+
+统一检索最常用的召回结构仍然是双塔：查询编码器和候选编码器分别输出向量，再做近邻搜索。多模态场景会扩展成多塔结构，例如文本塔、图片塔、页面塔、表格塔和视频塔。多塔的好处是候选可以离线编码，在线查询较快；缺点是跨模态细节交互弱，复杂查询容易被压缩成单向量。
+
+\subsection{视觉语言预训练模型}
+
+UNITER、ViLBERT、LXMERT 等模型强调跨模态交互和预训练任务\citep{chen2020uniter,lu2019vilbert,tan2019lxmert}。FLAVA、CoCa 等进一步探索统一视觉语言表示和对比/生成结合\citep{singh2022flava,yu2022coca}。这些模型提醒我们：统一检索不一定只有“一个 embedding”。不同阶段可以使用不同模型：轻量双塔召回，高成本交互模型重排，生成模型解释和证据压缩。
+
+\subsection{M-BEIR 与 UniIR}
+
+M-BEIR 把多个多模态检索任务统一到同一 benchmark，UniIR 试图训练统一模型处理不同检索格式\citep{wei2023uniir}。这类工作的价值不只在模型分数，还在接口抽象：把查询类型、候选类型、任务说明和评测协议显式化。对初学者来说，阅读这类 benchmark 可以帮助建立“任务矩阵”意识，而不是只记住某个模型名。
+
+\section{统一索引设计}
+
+\subsection{单索引和多索引}
+
+统一检索不必强行把所有向量放进一个索引。更常见的做法是多索引并存：图片向量索引、文本向量索引、OCR/BM25 索引、表格结构索引和业务对象索引分别召回，再做融合。单索引便于架构简单，但要求所有对象向量维度和语义空间一致；多索引更灵活，但需要分数归一化、候选去重和来源追踪。
+
+\subsection{字段级向量}
+
+一个对象可以有多个向量字段。例如 PDF 页面可以有页面截图向量、正文文本向量、图表区域向量；商品可以有主图向量、标题文本向量、属性文本向量；网页块可以有正文向量、截图向量和链接上下文向量。字段级向量能提高召回覆盖，但会扩大索引和调参空间。工程上应记录每个候选来自哪个字段，否则很难解释结果。
+
+\subsection{权限和过滤}
+
+统一多模态检索常进入企业知识库和私有数据场景，权限过滤是核心约束。权限应在召回前、召回中和展示前多层处理：召回前根据租户和数据源缩小索引，召回中使用元数据过滤，展示前做强一致权限校验。只依赖向量库中的过滤字段是不够的，因为权限变化可能比索引更新更频繁。
+
+\section{多模态 RAG}
+
+\subsection{检索的位置}
+
+在多模态 RAG（retrieval-augmented generation）\index{RAG}\index{retrieval-augmented generation}中，检索阶段决定大模型能看到什么证据。错误召回会让生成模型在错误上下文上给出自信答案；遗漏关键图表、页面或截图，则会让模型无法回答细节问题。多模态 RAG 的检索目标不是“找相似内容”这么简单，而是“找足以支持回答的证据”。
+
+\subsection{粒度选择}
+
+检索粒度可以是整图、区域、页面、段落、表格单元或视频帧。粒度越细，召回更精确，但索引规模、去重和结果聚合更复杂。PDF 问答中，整页检索适合定位证据来源，段落检索适合回答文字问题，图表区域检索适合解释曲线和表格。视频问答中，关键帧检索需要和字幕、时间戳共同使用。
+
+\subsection{证据打包}
+
+检索结果进入生成模型前，需要打包成可读证据。对图片，应提供原图或裁剪区域、caption、OCR 和来源；对 PDF 页面，应提供页码、段落、图表位置和截图；对网页块，应提供标题、URL、正文片段和时间。证据打包不应丢掉对象 ID 和版本号，否则生成结果无法追溯。
+
+\section{多模态 rerank}
+
+\subsection{Cross-modal reranker}
+
+Cross-modal reranker 对查询和候选做联合建模，适合 Top-$K$ 精排。它可以检查文本是否支持图片、图片是否对应 OCR、候选页面是否真的包含查询概念。和双塔召回相比，reranker 成本更高，但能捕捉细粒度交互。
+
+\subsection{Caption rerank 和视觉证据校验}
+
+一种务实路线是先为图片或页面生成 caption/OCR，再用文本 reranker 处理查询和候选描述。它容易接入现有文本检索系统，但会受 caption 质量限制。更稳的做法是把 caption rerank 和视觉证据校验结合：caption 用于快速解释，视觉模型或人工抽检用于确认关键结果。
+
+\subsection{LLM-as-reranker}
+
+多模态大模型可以作为小规模 reranker，逐个判断候选是否满足复杂查询。它适合高价值、低吞吐场景，例如企业知识库问答、法律证据检索、医学报告辅助分析。工程上必须限制候选数量，保存判分理由，并监控成本、延迟和一致性。不能把 LLM-as-reranker 当作召回不足的补救，因为召回阶段漏掉的证据无法被重排找回来。
+
+\section{评价}
+
+\subsection{跨任务指标}
+
+统一检索需要同时看任务内指标和跨任务指标。任务内可以使用 Recall@K、mAP、nDCG；跨任务可以使用 macro average，避免大数据集或简单任务支配总分。M-BEIR/UniIR 的启发是：统一模型必须在多种任务上稳定，而不是只在某个数据集上最优。
+
+\subsection{检索和生成联动}
+
+如果统一检索用于 RAG，评测不能停在检索命中率。还要看生成答案是否引用正确证据、是否遗漏图表信息、是否跨页面整合正确、是否产生幻觉。一个检索器可能 Recall@10 高，但返回冗余证据太多，导致生成模型上下文被挤满；另一个检索器 Recall 略低，但证据更紧凑，最终问答效果更好。
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{统一多模态检索的评测矩阵}
+\label{tab:unified-eval}
+\begin{tabularx}{\textwidth}{p{0.2\textwidth}XX}
+\toprule
+场景 & 主要指标 & 额外检查 \\
+\midrule
+图文检索 & Recall@K、nDCG & 文本是否只命中类别，忽略细节属性。\\
+文档页检索 & Recall@K、MRR & 页码、区域和引用是否可追溯。\\
+表格检索 & exact match、nDCG & 单元格、表头和单位是否完整。\\
+视频片段检索 & Recall@K、时间 IoU & 字幕和关键帧是否一致。\\
+RAG 证据检索 & answer faithfulness & 答案是否被检索证据支持。\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{工程落地 checklist}
+
+统一多模态检索上线前至少检查以下问题：对象 schema 是否覆盖权限、版本和来源；每种候选是否有可追溯内容指针；多个向量字段是否记录模型版本；多索引召回是否保留来源；分数融合是否做过归一化；展示前是否做强一致权限校验；RAG 证据包是否包含页码、区域或时间戳；错误报告是否按模态和任务类型分桶。
+
+\engineeringnote{统一多模态检索的难点通常不在“再训练一个更大的 embedding”，而在对象建模、证据粒度、权限过滤、分数融合和评测协议。模型统一只是其中一层，系统接口统一才是工程可维护性的基础。}

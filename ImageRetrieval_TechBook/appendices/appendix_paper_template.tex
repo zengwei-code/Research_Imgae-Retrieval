@@ -1,0 +1,22 @@
+\chapter{论文阅读模板}
+
+\section{基础信息}
+
+\begin{itemize}
+  \item 论文题目、作者、年份、会议或期刊。
+  \item 任务类型：文搜图、图搜图、组合检索、多模态统一检索、ANN 索引或系统。
+  \item 使用的数据集、评测指标和 baseline。
+\end{itemize}
+
+\section{核心问题}
+
+阅读图片检索论文时，先判断作者真正解决的是表示问题、训练数据问题、相似度问题、索引问题、重排序问题，还是评测协议问题。很多论文表面上都叫 retrieval，但技术贡献所在层级不同。
+
+\section{复现检查}
+
+\begin{itemize}
+  \item 是否公开模型、特征、代码和数据划分。
+  \item 是否存在 test set 泄漏、重图、近重复图或 prompt 调参污染。
+  \item 是否报告索引类型、候选数、向量维度、延迟和硬件。
+\end{itemize}
+

@@ -1,0 +1,120 @@
+\chapter{传统 CBIR 与局部特征}\label{chap:traditional-cbir}
+
+\chaptergoal{理解深度学习之前图片检索如何从颜色直方图走向局部特征、视觉词袋和压缩索引，并认识这些方法在现代系统中的遗产。}
+
+\section{章节导读}
+
+传统基于内容的图片检索（Content-Based Image Retrieval, CBIR）\index{CBIR}\index{Content-Based Image Retrieval}解决的问题很直接：不给图片写人工标签，也希望根据图片内容找到相似图片。早期系统依赖颜色、纹理和形状等低层特征\citep{smeulders2000content,datta2008image}；SIFT、视觉词袋和倒排表出现后，图片可以被拆成局部视觉词，并复用文本检索中的索引思想\citep{lowe2004distinctive,sivic2003video,csurka2004visual}。
+
+这一章的重点不是复古。现代 CLIP embedding、局部 patch 检索、向量量化、混合召回和重排序系统里，仍然能看到传统 CBIR 的结构性遗产：先把对象表示成可索引的符号或向量，再用粗召回获得候选，最后用更精细的匹配或几何约束排除假阳性。
+
+\section{低层视觉特征}
+
+\subsection{颜色、纹理和形状}
+
+颜色直方图是早期 CBIR 的代表\citep{swain1991color}。它把图像统计成颜色分布，计算简单，适合找色调接近的图片。例如图库中“蓝天海面”或“红色商品”的粗筛可以从颜色统计获得一定收益。它的短板也很明显：颜色接近不等于语义相关，光照、白平衡、背景面积和后期滤镜都会改变结果。
+
+纹理特征关注重复局部模式，适合布料、草地、墙面、医学纹理和遥感地物。形状特征关注边缘、轮廓和几何结构，适合简单物体或图标。真实检索系统很少只依赖一种低层特征，通常会把颜色、纹理、形状和元数据一起作为早期过滤或辅助排序信号。
+
+\subsection{语义鸿沟}
+
+低层视觉相似和高层语义相关之间的差距通常被称为语义鸿沟（semantic gap）\index{语义鸿沟}\index{semantic gap}。用户说“海边婚礼”，系统从像素看到的是蓝色区域、白色区域、边缘和纹理；用户说“适合会议室的简约椅子”，系统如果只看颜色和形状，很难理解“适合会议室”和“简约”的语义约束。
+
+语义鸿沟说明了为什么传统 CBIR 很难直接满足开放词表检索。它也解释了为什么后来的路线会走向两类方向：一类是用局部特征和空间验证提升实例级精确匹配，另一类是用深度学习和视觉语言模型把图像对齐到更高层的语义空间。
+
+\section{局部特征与视觉词袋}
+
+\subsection{SIFT}
+
+SIFT（Scale-Invariant Feature Transform）\index{SIFT}通过尺度空间关键点和局部描述子提高了对尺度、旋转和光照变化的鲁棒性\citep{lowe2004distinctive}。它通常包括四个步骤：检测尺度空间极值点，过滤不稳定关键点，为关键点分配主方向，在局部邻域内统计梯度方向形成描述子。
+
+在检索场景中，SIFT 的价值在于局部性。整张图的颜色可能因为背景变化而完全不同，但同一个建筑立面、商标、书封或文物细节仍可能产生稳定局部匹配。局部特征让实例检索可以处理裁剪、遮挡和视角变化，而不是只比较整图。
+
+\subsection{局部匹配和 ratio test}
+
+最朴素的局部匹配是对查询图和候选图的 SIFT 描述子做最近邻搜索。为了减少错误匹配，Lowe 提出了 ratio test：如果最近邻距离和次近邻距离过于接近，说明这个局部描述子没有足够区分度，应当丢弃。这个思想在现代检索中仍然常见：相似度高本身不够，还要看它是否明显优于其他候选。
+
+局部匹配的主要成本在于描述子数量大。一张图可能有数百到数千个关键点，图库规模变大后，不能对每个查询逐图暴力匹配。因此需要把局部描述子量化成视觉词，并建立倒排索引。
+
+\subsection{Video Google 和视觉词袋}
+
+Video Google 把局部视觉特征量化成视觉词，并借鉴文本检索的倒排索引和 TF-IDF 思想\citep{sivic2003video}。Bag of Visual Words（BoW）\index{BoW}\index{Bag of Visual Words}把一张图表示成视觉词频向量\citep{csurka2004visual}。它牺牲了部分空间结构，但让大规模图片检索具备了可扩展的数据结构。
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{SIFT-BoW 图片检索的典型流水线}
+\label{tab:sift-bow-pipeline}
+\begin{tabularx}{\textwidth}{p{0.16\textwidth}X}
+\toprule
+阶段 & 作用 \\
+\midrule
+关键点检测 & 在查询图和图库图中找到稳定局部区域。\\
+描述子抽取 & 为每个局部区域生成 SIFT 等向量描述子。\\
+视觉词量化 & 用聚类中心把连续描述子映射为离散视觉词。\\
+倒排索引 & 为每个视觉词记录出现过的图片和局部位置。\\
+粗召回 & 用 TF-IDF 或相似度累加获得候选图片。\\
+空间验证 & 检查局部匹配是否满足几何一致性。\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+视觉词袋的关键超参数包括视觉词表大小、局部描述子采样策略、量化方式、TF-IDF 权重和倒排表裁剪策略。词表太小会把不同局部模式混在一起，导致假阳性增加；词表太大会让匹配过于稀疏，并提高存储和查询成本。
+
+\section{倒排表和空间验证}
+
+\subsection{倒排表}
+
+倒排表\index{倒排表}\index{inverted index}让检索系统不必扫描所有图片。查询图产生一组视觉词后，系统只访问这些视觉词对应的 posting list，再对命中的图片累积分数。这个结构和文本检索中的词项倒排表高度相似，也是传统 CBIR 能扩展到大规模图库的关键。
+
+倒排表也带来两个工程问题。第一，高频视觉词可能来自天空、草地、墙面、重复纹理等低信息区域，posting list 很长，既慢又容易误召回。第二，视觉词只表达局部外观，不能保证多个局部匹配来自同一个物体结构。因此系统通常会对高频视觉词降权，并在粗召回后做空间验证。
+
+\subsection{空间验证}
+
+空间验证（spatial verification）\index{空间验证}\index{spatial verification}检查局部匹配是否满足几何一致性。对于平面物体或建筑立面，常见做法是用 RANSAC 估计仿射变换或单应矩阵，然后统计内点数量。Philbin 等人的大规模物体检索系统展示了视觉词、倒排表和几何验证结合后的效果\citep{philbin2007object}。
+
+空间验证适合实例检索，但不适合所有图片检索。搜索“红色连衣裙”时，用户要的是语义和属性，不一定要求和查询图有严格几何对应；搜索“这本书的封面”或“这个地标的同一建筑”时，空间验证才是强信号。工程上可以把它作为 Top-$K$ 候选的重排序模块，而不是召回阶段的必选步骤。
+
+\section{聚合、压缩和快速距离估计}
+
+\subsection{VLAD 与 Fisher Vector}
+
+BoW 把局部特征硬量化成视觉词，表达能力有限。VLAD（Vector of Locally Aggregated Descriptors）\index{VLAD}聚合局部特征相对聚类中心的残差\citep{jegou2010aggregating}，保留了比词频更细的偏差信息。Fisher Vector\index{Fisher Vector}则从生成模型角度编码局部特征分布\citep{perronnin2010improving}。这两类方法把局部描述子集合转成固定长度向量，为后来的深度全局描述子提供了重要中间形态。
+
+\subsection{Hamming embedding 和弱几何一致性}
+
+视觉词硬量化会把同一聚类中心附近但实际差异较大的描述子放在一起。Hamming embedding 给视觉词增加二进制签名，用更细粒度的汉明距离过滤错误匹配；弱几何一致性则用粗略空间关系约束匹配\citep{jegou2008hamming}。它们体现了一个常见原则：粗量化负责召回，轻量附加信息负责提升精度。
+
+\subsection{Product Quantization}
+
+Product Quantization（PQ）\index{Product Quantization}\index{PQ}将高维向量切分为多个子空间分别量化，是大规模向量压缩和快速距离估计的核心技术\citep{jegou2011product}。传统 CBIR 中的 PQ 后来被 FAISS 等向量检索库继承，成为 IVFPQ、OPQ 等索引结构的基础。理解 PQ 有助于理解第~\ref{chap:ann-vector-index}~章中的召回、内存和延迟权衡。
+
+\section{查询扩展和数据库侧增强}
+
+查询扩展（query expansion）\index{query expansion}的基本想法是：如果 Top-$K$ 结果中有若干高置信相关图，可以把它们的特征和原查询合并，形成更稳定的查询表示。平均查询扩展会对查询向量和高分候选向量取平均；数据库侧增强则在建库时用邻居信息增强图库向量。Arandjelovic 和 Zisserman 总结的实践经验显示，查询扩展、空间验证和更好的特征归一化会显著影响对象检索效果\citep{arandjelovic2012three}。
+
+查询扩展的风险是漂移。如果初始 Top-$K$ 已经混入错误候选，扩展后查询会被错误样本带偏。工程上应限制扩展候选数量，设置相似度阈值，并在错误报告中单独记录“扩展前正确、扩展后错误”的案例。
+
+\section{从传统方法到现代 embedding}
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{从 SIFT-BoW 到 CLIP embedding 的表示路线对照}
+\label{tab:traditional-to-modern}
+\begin{tabularx}{\textwidth}{p{0.15\textwidth}p{0.22\textwidth}p{0.18\textwidth}X}
+\toprule
+阶段 & 表示 & 常用索引 & 优点和短板 \\
+\midrule
+颜色/纹理 & 全局统计 & 线性扫描或树结构 & 简单可解释，但语义弱、对成像条件敏感。\\
+SIFT-BoW & 局部视觉词频 & 倒排表 & 可扩展、适合实例匹配，但词表和空间验证复杂。\\
+VLAD/Fisher & 局部残差聚合 & ANN 或压缩索引 & 比 BoW 表达更细，仍依赖手工局部特征。\\
+CNN 描述子 & 深度全局或区域特征 & ANN、PQ、HNSW & 语义和鲁棒性更强，需要训练数据和 GPU。\\
+CLIP embedding & 图文对齐向量 & 向量索引 & 支持开放文本查询，但细粒度实例匹配未必最优。\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+传统方法的现代遗产可以概括为五点。第一，倒排表演化为多路召回和候选生成。第二，空间验证演化为局部 patch 匹配、区域对齐和 cross attention rerank。第三，PQ 和残差量化进入大规模 ANN 索引。第四，查询扩展演化为 embedding averaging、伪相关反馈和 reranker 辅助改写。第五，错误分析仍要区分“看起来像”“语义相关”和“同一实例”。
+
+\engineeringnote{不要把传统 CBIR 当作已被完全淘汰的路线。对于商标、封面、地标、工业缺陷、版权查重和近重复图检测，局部匹配、几何一致性和压缩索引仍然有工程价值。}

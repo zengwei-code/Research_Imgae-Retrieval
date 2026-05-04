@@ -1,0 +1,22 @@
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[
+  root/.style={draw, rounded corners=2pt, align=center, fill=black!5, minimum width=3.0cm},
+  leaf/.style={draw, rounded corners=2pt, align=center, fill=purple!6, minimum width=2.4cm, minimum height=0.8cm},
+  arr/.style={-Latex}
+]
+\node[root] (ann) {ANN 向量索引};
+\node[leaf, below left=10mm and 20mm of ann] (tree) {树/划分\\KD-tree/ScaNN};
+\node[leaf, below=10mm of ann] (cluster) {倒排/聚类\\IVF/IVFPQ};
+\node[leaf, below right=10mm and 20mm of ann] (graph) {图索引\\HNSW/NSG};
+\node[leaf, below=10mm of cluster] (quant) {量化压缩\\PQ/OPQ/SQ};
+\node[leaf, right=13mm of quant] (disk) {磁盘索引\\DiskANN};
+\draw[arr] (ann) -- (tree);
+\draw[arr] (ann) -- (cluster);
+\draw[arr] (ann) -- (graph);
+\draw[arr] (cluster) -- (quant);
+\draw[arr] (graph) |- (disk);
+\end{tikzpicture}
+\caption{常见 ANN 索引家族及其工程取舍}
+\label{fig:ann-family}
+\end{figure}

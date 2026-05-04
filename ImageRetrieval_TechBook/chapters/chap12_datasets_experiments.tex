@@ -1,0 +1,54 @@
+\chapter{数据集、基准与实验设计}\label{chap:datasets}
+
+\chaptergoal{掌握常见图片检索数据集的任务边界，学会设计同时报告效果、效率和成本的可复现实验。}
+
+\section{章节导读}
+
+数据集决定了论文结论的适用范围。MS COCO 上的文搜图结果不能直接代表商品检索，ROxford/RParis 上的实例检索结果也不能直接代表开放域文搜图。
+
+\section{文搜图数据集}
+
+\subsection{MS COCO}
+
+MS COCO 提供图像和多条 caption，是图文检索常用基准\citep{lin2014microsoft}。
+
+\subsection{Flickr30k}
+
+Flickr30k 规模较小，但长期用于图文匹配和检索评测\citep{young2014image}。
+
+\section{图搜图和实例检索数据集}
+
+\subsection{ROxford/RParis}
+
+ROxford/RParis 强调地标实例检索和更严格评测协议\citep{radenovic2018revisiting}。
+
+\subsection{Google Landmarks v2}
+
+Google Landmarks v2 规模大、类别多、噪声高，适合研究真实地标检索和识别\citep{weyand2020google}。
+
+\section{组合检索和统一检索数据集}
+
+\subsection{FashionIQ 与 CIRR}
+
+FashionIQ 和 CIRR 分别代表时尚领域和开放域组合检索\citep{wu2021fashion,liu2021image}。
+
+\subsection{M-BEIR}
+
+M-BEIR 试图把多种多模态检索任务统一到同一个 benchmark\citep{wei2023uniir}。
+
+\section{实验设计}
+
+\subsection{可复现表格}
+
+实验表格至少包括模型、训练数据、向量维度、索引类型、检索参数、指标、硬件和运行时间。
+
+\subsection{数据泄漏}
+
+近重复图片、web 数据重叠、测试集 prompt 调参和错误划分都会导致虚高结果。
+
+\subsection{误差分析}
+
+每次实验都应抽样错误结果，按任务定义标注失败原因。
+
+\needwrite{后续加入每个数据集的下载地址、许可、标准划分、常用指标和常见坑。}
+

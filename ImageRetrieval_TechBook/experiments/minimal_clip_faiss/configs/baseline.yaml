@@ -1,0 +1,38 @@
+run:
+  name: demo_flat
+  seed: 42
+
+model:
+  name: ViT-B-32
+  pretrained: laion2b_s34b_b79k
+  device: auto
+  batch_size: 16
+  normalize: true
+
+index:
+  type: flat
+  metric: ip
+  hnsw:
+    M: 32
+    efConstruction: 200
+    efSearch: 64
+
+search:
+  top_k: 10
+
+evaluation:
+  ks: [1, 5, 10]
+  ndcg_k: 10
+
+paths:
+  manifest: data/manifest.csv
+  queries: data/queries.csv
+  relevance: data/relevance.csv
+  image_vectors: outputs/embeddings/image_vectors.npy
+  image_ids: outputs/embeddings/image_ids.jsonl
+  query_vectors: outputs/embeddings/query_vectors.npy
+  query_ids: outputs/embeddings/query_ids.jsonl
+  index: outputs/indexes/faiss.index
+  index_meta: outputs/indexes/faiss_meta.json
+  runs_dir: outputs/runs
+  reports_dir: outputs/reports

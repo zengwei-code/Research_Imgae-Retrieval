@@ -1,0 +1,17 @@
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[
+  cell/.style={draw, align=center, minimum width=3.0cm, minimum height=1.0cm},
+  head/.style={cell, fill=blue!8, font=\bfseries}
+]
+\matrix[matrix of nodes, nodes=cell, row sep=-\pgflinewidth, column sep=-\pgflinewidth] {
+  |[head]| 目标 & |[head]| 离线指标 & |[head]| 在线/系统指标 \\
+  相关性 & Recall@K, mAP, nDCG & CTR, CVR, 人审满意度 \\
+  效率 & 查询耗时分布 & P95/P99 延迟, 吞吐 \\
+  成本 & 索引大小, GPU 小时 & 内存, 磁盘, 云资源费用 \\
+  稳定性 & 数据漂移, 失败案例 & 错误率, 降级率, 更新延迟 \\
+};
+\end{tikzpicture}
+\caption{图片检索评测需要同时覆盖算法指标和系统指标}
+\label{fig:metrics-matrix}
+\end{figure}

@@ -1,0 +1,62 @@
+\chapter{导论：图片检索的技术版图}\label{chap:introduction}
+
+\chaptergoal{理解图片检索为什么是搜索、推荐、数据库和视觉理解的交叉问题；区分文搜图、图搜图和图文组合搜图；建立全书阅读路线。}
+
+图片检索\index{图片检索}看起来是一个直观问题：给定一个查询，从图库中找到相关图片。但只要把这个问题放到真实系统里，它立刻会变成一个跨层技术问题。查询可以是文字、图片、截图、商品图、医学影像、遥感图，甚至是“这条裙子，但颜色更深一些”这样的组合意图。图库可以只有几千张，也可以有数十亿张。用户真正需要的可能是视觉相似、语义相关、同款商品、同一地点、同一实体，或符合某个业务约束的结果。
+\index{文搜图}\index{text-to-image retrieval}\index{图搜图}\index{image-to-image retrieval}\index{图文组合搜图}\index{composed image retrieval}
+
+早期基于内容的图片检索（Content-Based Image Retrieval, CBIR）关注颜色、纹理和形状等低层视觉特征\citep{smeulders2000content,datta2008image}。SIFT 和视觉词袋让图像可以像文本一样使用倒排表检索\citep{lowe2004distinctive,sivic2003video,csurka2004visual}。深度学习之后，CNN 特征、区域聚合和度量学习把图搜图推进到实例检索和地点识别任务\citep{tolias2016rmac,arandjelovic2016netvlad,radenovic2018fine}。近几年，CLIP、ALIGN、BLIP、SigLIP 等视觉语言模型让文搜图成为通用能力\citep{radford2021learning,jia2021scaling,li2022blip,zhai2023sigmoid,tschiannen2025siglip2}。
+\index{CBIR}\index{SIFT}\index{视觉词袋}\index{CLIP}\index{ALIGN}\index{BLIP}\index{SigLIP}
+
+\input{figures/model_evolution}
+
+\section{三类核心任务}
+
+\subsection{文搜图}
+
+文搜图（text-to-image retrieval）用文本描述作为查询。用户输入“雨夜里的红色跑车”“白底商品图中的蓝色背包”或“显微镜下的细胞分裂”，系统返回匹配图片。这个任务的难点在于文本和图像不是同一模态，必须把语言和视觉对齐到可比较的表示空间。CLIP 的双塔对比学习给出了一个简单而强大的范式：文本编码器和图像编码器分别输出向量，再通过相似度完成检索\citep{radford2021learning}。
+
+\subsection{图搜图}
+
+图搜图（image-to-image retrieval）用图片作为查询。它可以追求视觉相似，也可以追求实例级相同。例如商品同款检索、地标检索、版权图库查重、医学相似病例检索都属于这一类。图搜图要求模型既能捕捉局部细节，也要对尺度、裁剪、光照、视角和背景变化保持鲁棒。
+
+\subsection{图文组合搜图}
+
+图文组合搜图（composed image retrieval）把参考图片和文本修改意图合成一个查询。例如“这件衣服，但是换成短袖”“这张客厅图，但是更现代”。它比文搜图更依赖参考图中的细节，也比图搜图更需要理解文本带来的语义变化。FashionIQ 和 CIRR 是这个方向的代表性数据集\citep{wu2021fashion,liu2021image}。
+
+\section{检索和相邻系统的关系}
+
+\subsection{和搜索的关系}
+
+搜索系统通常由召回、排序、展示和反馈组成。图片检索共享这套结构，但召回对象从文本倒排扩展到向量索引和多模态对象。传统搜索关注词项匹配和文档相关性，图片检索则额外面对视觉语义、跨模态对齐和高维向量搜索。
+
+\subsection{和推荐的关系}
+
+推荐系统常常从用户历史出发，检索系统常常从显式查询出发。两者在候选生成、向量召回、排序模型和反馈闭环上高度相似。区别在于推荐更强调个性化和长期偏好，检索更强调当前查询意图和可解释的相关性。
+
+\subsection{和数据库的关系}
+
+向量数据库让高维向量成为可以索引、过滤和服务的对象。一个完整图片检索系统通常同时需要对象存储、关系型元数据、向量索引、缓存和日志系统。FAISS 展示了十亿级向量相似搜索的工程路线\citep{johnson2019billion}，HNSW 则展示了图索引在召回和延迟之间的优秀平衡\citep{malkov2018efficient}。
+
+\subsection{和视觉理解及多模态 RAG 的关系}
+
+图片检索不是视觉理解的全部，但它是视觉理解进入产品系统的关键入口。多模态 RAG 中，检索负责把大规模图片、文档页、截图或视频帧压缩成少量上下文，再交给大模型做解释、问答或生成。因此，检索质量会直接决定后续推理的上限。
+
+\section{本书的组织方式}
+
+本书把图片检索拆成四个层面：
+
+\begin{enumerate}
+  \item \textbf{模型层}：表示学习、视觉语言预训练、组合查询建模。
+  \item \textbf{算法层}：相似度、度量学习、近似最近邻、重排序和融合。
+  \item \textbf{实验层}：数据集、指标、标注、复现和误差分析。
+  \item \textbf{工程层}：离线建库、在线服务、更新、监控、成本和故障处理。
+\end{enumerate}
+
+\input{figures/retrieval_pipeline}
+
+\section{初学者的最短路径}
+
+如果之前完全不了解检索，建议先避开模型细节，直接建立一个小规模 baseline：用开源 CLIP 或 SigLIP 模型抽取图片向量，用 FAISS 建一个精确或 HNSW 索引，用 Recall@K 和人工检查评估结果。这个 baseline 不一定强，但它能把图片检索的主链路跑通：数据、编码、索引、查询、评测和误差分析。
+
+\needwrite{后续扩展真实案例：商品同款检索、图库版权查重、地标检索、医学相似病例检索各一节，并补充失败案例图示。}

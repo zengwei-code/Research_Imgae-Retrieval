@@ -1,0 +1,58 @@
+\chapter{排序、融合与反馈}\label{chap:ranking}
+
+\chaptergoal{理解召回之后为什么还需要排序，掌握多路召回、混合检索、rerank、去重、多样性和反馈闭环的基本框架。}
+
+\section{章节导读}
+
+向量召回返回的是候选，不是最终答案。真实系统通常需要融合文本匹配、图像相似、元数据规则、用户反馈和业务约束。
+
+\section{多路召回}
+
+\subsection{向量召回}
+
+向量召回覆盖语义和视觉相似候选。它适合处理同义表达、跨模态查询和开放词表。
+
+\subsection{稀疏召回}
+
+文本字段、OCR、caption 和标签可以使用 BM25 等稀疏检索方法\citep{robertson2009probabilistic}。稀疏召回对专名、型号、编码、品牌词很重要。
+
+\subsection{规则召回}
+
+同款商品、同一相册、同一地点、同一作者等关系可以用规则或图结构召回。
+
+\section{重排序}
+
+\subsection{CLIP score}
+
+CLIP score 可以作为粗粒度跨模态相关性分数，但它不一定能处理细粒度属性和业务规则。
+
+\subsection{Cross encoder}
+
+Cross encoder 对查询和候选做联合建模，适合 Top-$K$ 精排。文本检索中的 BERT reranker 提供了通用范式\citep{nogueira2019passage}。
+
+\subsection{多模态 rerank}
+
+图片检索中的 rerank 可以使用图文模型、caption 模型、OCR 模型和目标检测结果共同判断。
+
+\section{融合策略}
+
+\subsection{分数归一化}
+
+不同召回路的分数尺度不同，直接相加常常不可靠。需要做 rank-based fusion、z-score、min-max 或学习融合。
+
+\subsection{去重和多样性}
+
+图库里可能存在近重复图片。最终结果既要相关，也要避免一屏都是几乎相同的图。
+
+\section{反馈闭环}
+
+\subsection{显式反馈}
+
+人工标注、收藏、购买、下载、举报都可以成为训练和评测信号。
+
+\subsection{隐式反馈}
+
+点击、停留和滚动受展示位置影响，需要做偏差校正。
+
+\needwrite{后续补充 Reciprocal Rank Fusion、learning to rank、bandit 探索和反馈数据清洗。}
+

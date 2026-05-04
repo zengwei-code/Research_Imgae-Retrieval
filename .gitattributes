@@ -1,0 +1,20 @@
+* text=auto
+
+*.md text eol=lf
+*.tex text eol=lf
+*.bib text eol=lf
+*.cls text eol=lf
+*.py text eol=lf
+*.yaml text eol=lf
+*.yml text eol=lf
+*.csv text eol=lf
+
+*.ps1 text eol=crlf
+*.bat text eol=crlf
+
+*.pdf binary
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.exe binary

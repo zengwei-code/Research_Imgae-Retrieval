@@ -1,0 +1,36 @@
+%%%%%%%%%%%%%%%%%%%% 主要符号表 %%%%%%%%%%%%%%%%%%%%
+
+\begin{denotation}
+
+如不加特殊说明，本书采用如下符号和记号。
+
+\begin{longtable}{p{0.22\textwidth}p{0.54\textwidth}p{0.16\textwidth}}
+\toprule
+符号 & 描述 & 类型 \\
+\midrule
+\endfirsthead
+\toprule
+符号 & 描述 & 类型 \\
+\midrule
+\endhead
+$\mathcal{D}$ & 图库或文档库，包含待检索图片、文本和元数据。 & 集合 \\
+$q$ & 查询，可以是文本、图片，或图片加文本组合。 & 样本 \\
+$x$ & 图库中的候选图片或候选多模态对象。 & 样本 \\
+$f_{\theta}(x)$ & 模型参数为 $\theta$ 的编码器输出。 & 向量 \\
+$\RR^d$ & $d$ 维向量空间。 & 空间 \\
+$s(q,x)$ & 查询和候选之间的相似度或相关性分数。 & 函数 \\
+$k$ & Top-$k$ 检索结果数量。 & 整数 \\
+$N_k(q)$ & 查询 $q$ 的 Top-$k$ 近邻集合。 & 集合 \\
+R@K & Recall@K，前 $K$ 个结果覆盖相关样本的比例。 & 指标 \\
+mAP & mean Average Precision，平均精度均值。 & 指标 \\
+nDCG & normalized Discounted Cumulative Gain。 & 指标 \\
+ANN & Approximate Nearest Neighbor，近似最近邻。 & 缩写 \\
+CBIR & Content-Based Image Retrieval，基于内容的图片检索。 & 缩写 \\
+VLM & Vision-Language Model，视觉语言模型。 & 缩写 \\
+IVF & Inverted File Index，倒排文件索引。 & 缩写 \\
+PQ & Product Quantization，乘积量化。 & 缩写 \\
+HNSW & Hierarchical Navigable Small World graph。 & 缩写 \\
+\bottomrule
+\end{longtable}
+
+\end{denotation}

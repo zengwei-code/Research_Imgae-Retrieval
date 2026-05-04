@@ -1,0 +1,31 @@
+\begin{figure}[htbp]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[
+  node distance=9mm and 9mm,
+  box/.style={draw, rounded corners=2pt, align=center, minimum width=2.4cm, minimum height=0.9cm, fill=blue!6},
+  store/.style={draw, cylinder, shape border rotate=90, aspect=0.22, align=center, minimum height=1.0cm, fill=green!8},
+  arr/.style={-Latex, thick}
+]
+\node[box] (data) {图片/文本/元数据\\采集};
+\node[box, right=of data] (encode) {离线编码\\embedding};
+\node[store, right=of encode] (index) {向量索引\\+ 元数据};
+\node[box, below=of encode] (query) {在线查询\\文本/图片/组合};
+\node[box, right=of query] (ann) {ANN 召回\\过滤};
+\node[box, right=of ann] (rank) {重排序\\融合};
+\node[box, right=of rank] (serve) {结果展示\\日志反馈};
+\node[box, below=of rank] (monitor) {评测监控\\延迟/召回/点击};
+
+\draw[arr] (data) -- (encode);
+\draw[arr] (encode) -- (index);
+\draw[arr] (query) -- (ann);
+\draw[arr] (index) -- (ann);
+\draw[arr] (ann) -- (rank);
+\draw[arr] (rank) -- (serve);
+\draw[arr] (serve) |- (monitor);
+\draw[arr] (monitor) -| (encode);
+\end{tikzpicture}
+}
+\caption{图片检索系统的离线建库、在线检索和反馈闭环}
+\label{fig:retrieval-pipeline}
+\end{figure}

@@ -1,0 +1,82 @@
+\chapter{ANN 与向量索引}\label{chap:ann-index}
+
+\chaptergoal{理解向量检索为什么不能只靠暴力 kNN，掌握 IVF、HNSW、PQ、OPQ、IVFPQ、GPU 检索和过滤检索的核心取舍。}
+
+\section{为什么需要 ANN}
+
+设图库有 $N$ 个向量，每个向量维度为 $d$。精确 kNN 对每个查询计算所有距离，复杂度约为 $O(Nd)$。当 $N$ 达到千万或十亿级时，即使单次向量距离很便宜，总成本也会不可接受。近似最近邻（Approximate Nearest Neighbor, ANN）通过预建索引减少需要比较的候选数量，以牺牲少量召回换取延迟和成本优势。
+\index{近似最近邻}\index{ANN}\index{kNN}
+
+ANN 的核心不是某个单一算法，而是一组工程取舍：召回率、延迟、内存、磁盘、构建时间、更新能力、过滤能力和实现复杂度。
+
+\input{figures/ann_family}
+
+\section{精确 kNN baseline}
+
+任何 ANN 实验都应该先有精确 kNN baseline。小规模数据可以直接用矩阵乘法计算全部相似度：
+\begin{equation}
+  S = QX^\top ,
+\end{equation}
+其中 $Q$ 是查询矩阵，$X$ 是图库向量矩阵。这个 baseline 速度可能慢，但它提供了召回上限。没有精确结果，就无法知道 ANN 漏掉了什么。
+
+\section{IVF：先聚类再搜索}
+
+IVF（Inverted File Index）先用聚类把向量空间划分成多个 list。查询时先找到最近的若干聚类中心，再只搜索这些 list 内的向量。核心参数包括 list 数量和查询时探测的 list 数量。list 太少会导致候选过多，list 太多会增加训练和管理成本；探测数量越大，召回越高，延迟也越高。
+\index{IVF}\index{Inverted File Index}
+
+\section{PQ 与 OPQ：压缩和快速距离估计}
+
+PQ 把向量拆分成多个子向量，对每个子空间单独量化\citep{jegou2011product}。查询时可以通过查表近似计算距离。OPQ 在 PQ 前加入旋转变换，让子空间更适合量化。IVFPQ 把 IVF 的候选缩小和 PQ 的压缩结合，是 FAISS 中常见的大规模配置\citep{johnson2019billion,faissDocs}。
+
+\section{HNSW：图上的贪心搜索}
+
+HNSW 把向量组织成多层小世界图。搜索时从高层开始快速接近目标区域，再在底层精细搜索\citep{malkov2018efficient}。它通常召回高、延迟低、易用性好，但内存开销较大，增量更新和删除策略需要工程设计。
+\index{HNSW}
+
+\section{GPU 检索}
+
+GPU 适合批量向量距离计算和部分索引结构。FAISS 的 GPU 实现展示了十亿级相似搜索的可行性\citep{johnson2019billion}。但 GPU 并不自动解决所有问题：小 batch 查询可能无法吃满 GPU，数据搬运可能成为瓶颈，多租户在线系统还需要考虑隔离和成本。
+
+\section{磁盘索引和混合存储}
+
+当向量规模超过内存预算，磁盘索引成为必要。DiskANN 通过磁盘友好的图搜索和缓存设计支持大规模向量检索\citep{subramanya2019diskann}。实际系统常把热数据放内存，把冷数据放 SSD，并对高频查询做缓存。
+\index{DiskANN}\index{磁盘索引}
+
+\section{过滤检索}
+
+图片检索常常必须同时满足结构化过滤条件，例如类目、价格、时间、权限、地区和内容安全标签。过滤和 ANN 的组合很复杂：先过滤再向量搜可能候选太少，先向量搜再过滤可能漏召。很多向量数据库提供 filtered ANN，但参数和索引结构会强烈影响结果。
+
+\section{参数调优路线}
+
+\subsection{固定模型和数据}
+
+先固定 embedding 模型、向量维度、归一化和评测集，只调索引参数。否则模型变化和索引变化会混在一起。
+
+\subsection{画出召回-延迟曲线}
+
+不要只报告一个参数点。对 HNSW 调 `efSearch`，对 IVF 调 `nprobe`，对 PQ 调压缩率，画出 Recall@K 与 P95 延迟的曲线。
+
+\subsection{记录资源成本}
+
+每个实验点都应记录索引大小、构建时间、内存峰值、查询硬件和并发设置。
+
+\begin{table}[htbp]
+\centering
+\caption{常见索引结构的工程取舍}
+\label{tab:index-tradeoff}
+\begin{tabularx}{\textwidth}{lXXXX}
+\toprule
+索引 & 优点 & 代价 & 适合规模 & 重点参数 \\
+\midrule
+Flat & 精确、简单 & 慢、内存高 & 小到中等 & 距离函数 \\
+IVF & 可控、易压缩 & 需要训练、可能漏召 & 百万到十亿 & nlist, nprobe \\
+HNSW & 高召回、低延迟 & 内存较高 & 百万到亿级 & M, efSearch \\
+IVFPQ & 内存低 & 精度损失 & 亿级以上 & m, nbits, nprobe \\
+DiskANN & 支持磁盘规模 & 系统复杂 & 超大规模 & graph degree, cache \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\engineeringnote{索引选择没有绝对答案。先用 Flat 建立上限，再用 HNSW 或 IVF 做第一条可用曲线，最后根据内存预算和延迟目标考虑 PQ、磁盘索引和向量数据库。}
+
+\needwrite{后续补充 ScaNN、NSG、CAGRA 和 FAISS GPU 参数；再补 Milvus、Qdrant、Elasticsearch 的 filtered ANN 对比实验。}

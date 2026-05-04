@@ -1,0 +1,50 @@
+# Publish scope: keep only the README and the tech book project at repo root.
+/*
+!/README.md
+!/.gitignore
+!/.gitattributes
+!/ImageRetrieval_TechBook/
+
+# Local-only directories and files.
+/ElegantPaper_Template/
+/ImageRetrieval_Reference/
+/zhbook/
+/cmd
+
+# LaTeX build artifacts.
+/ImageRetrieval_TechBook/**/*.aux
+/ImageRetrieval_TechBook/**/*.bbl
+/ImageRetrieval_TechBook/**/*.bcf
+/ImageRetrieval_TechBook/**/*.blg
+/ImageRetrieval_TechBook/**/*.fdb_latexmk
+/ImageRetrieval_TechBook/**/*.fls
+/ImageRetrieval_TechBook/**/*.idx
+/ImageRetrieval_TechBook/**/*.ilg
+/ImageRetrieval_TechBook/**/*.ind
+/ImageRetrieval_TechBook/**/*.lof
+/ImageRetrieval_TechBook/**/*.log
+/ImageRetrieval_TechBook/**/*.lot
+/ImageRetrieval_TechBook/**/*.out
+/ImageRetrieval_TechBook/**/*.run.xml
+/ImageRetrieval_TechBook/**/*.synctex.gz
+/ImageRetrieval_TechBook/**/*.toc
+/ImageRetrieval_TechBook/**/*.xdv
+
+# Python cache and local environments.
+/ImageRetrieval_TechBook/**/__pycache__/
+/ImageRetrieval_TechBook/**/*.py[cod]
+/ImageRetrieval_TechBook/experiments/minimal_clip_faiss/.venv/
+
+# Generated demo images and experiment outputs.
+/ImageRetrieval_TechBook/experiments/minimal_clip_faiss/data/images/
+/ImageRetrieval_TechBook/experiments/minimal_clip_faiss/data/query_images/
+/ImageRetrieval_TechBook/experiments/minimal_clip_faiss/outputs/**
+!/ImageRetrieval_TechBook/experiments/minimal_clip_faiss/outputs/**/
+!/ImageRetrieval_TechBook/experiments/minimal_clip_faiss/outputs/**/.gitkeep
+
+# OS and editor files.
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/

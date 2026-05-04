@@ -1,0 +1,248 @@
+\chapter{最小实践路线}\label{chap:minimal-practice}
+
+\chaptergoal{用最短路径搭建一个可以扩展的图片检索 baseline：开源 embedding、FAISS 索引、离线评测、误差分析、参数扫描和实验项目规格。}
+
+\section{实践目标}
+
+最小实践路线不是追求最强模型，而是把图片检索闭环跑通。闭环包括：准备图库、抽取向量、建立索引、执行查询、计算指标、观察失败案例、记录参数。只要这个闭环稳定，后续模型微调、重排序和向量数据库迁移才有可靠基线。
+\index{baseline}\index{FAISS}\index{误差分析}
+
+本项目已经按本章规格提供 \path{experiments/minimal_clip_faiss/}。书中保留路线说明，实验目录中提供可运行脚本，读者可以逐条命令执行，观察每一步产物。
+
+\section{实验目录规划}
+
+实验项目采用如下结构：
+
+\begin{lstlisting}[language=bash]
+experiments/minimal_clip_faiss/
+  README.md
+  configs/
+    baseline.yaml
+  data/
+    images/
+    manifest.csv
+    queries.csv
+    relevance.csv
+  outputs/
+    embeddings/
+    indexes/
+    runs/
+    reports/
+  src/
+    encode_images.py
+    encode_queries.py
+    build_faiss.py
+    search.py
+    evaluate.py
+    analyze_errors.py
+\end{lstlisting}
+
+这个结构刻意保持简单。数据、向量、索引、检索结果和报告分目录存放，方便重跑和比较。每个脚本都应只做一件事，避免把抽特征、建索引、评测和画图写成一个不可复现的 notebook。
+
+\section{数据准备}
+
+\subsection{图库 manifest}
+
+第一版可以选择几千到几万张图片。每张图片至少包含唯一 ID、图片路径或 URL、可选 caption、类目、来源和更新时间。不要一开始就追求海量数据，小数据能更快暴露预处理和评测问题。
+
+\begin{lstlisting}[language=bash]
+image_id,path,caption,category,source,updated_at
+img_000001,data/images/000001.jpg,"red running shoe",shoe,demo,2026-05-04
+img_000002,data/images/000002.jpg,"white sofa in living room",furniture,demo,2026-05-04
+\end{lstlisting}
+
+\subsection{查询集和相关性文件}
+
+查询集可以分成三类：文本查询、图片查询和图文组合查询。每个查询需要有人工确认的相关样本，否则 Recall@K 只是主观观察。推荐把查询和相关性分开保存：
+
+\begin{lstlisting}[language=bash]
+query_id,query_type,text,image_path
+q_0001,text,"red running shoe",
+q_0002,image,,data/query/query_sofa.jpg
+
+query_id,image_id,grade
+q_0001,img_000001,2
+q_0002,img_000002,1
+\end{lstlisting}
+
+\texttt{grade} 可以先用 0/1/2：0 表示不相关，1 表示部分相关，2 表示强相关。这样既能计算二值 Recall@K，也能扩展到 nDCG。
+
+\section{特征抽取}
+
+\subsection{选择模型}
+
+第一版建议从 OpenCLIP 或 SigLIP 开始\citep{cherti2023reproducible,tschiannen2025siglip2}。选择模型时记录模型名、输入分辨率、向量维度、是否归一化和文本 tokenizer。不要只写“使用 CLIP”，因为不同权重、训练数据和输入分辨率会导致明显差异。
+
+\subsection{图片编码脚本}
+
+图片编码是离线任务，应支持断点续跑和版本化输出。推荐保存两个文件：一个矩阵文件保存向量，一个 ID 文件保存向量行号和图片 ID 的对应关系。
+
+\begin{lstlisting}[language=Python]
+def encode_images(manifest, model, preprocess, batch_size):
+    rows = load_manifest(manifest)
+    ids, vectors = [], []
+    for batch in batched(rows, batch_size):
+        images = [preprocess(load_image(r["path"])) for r in batch]
+        z = model.encode_image(images)
+        z = l2_normalize(z)
+        ids.extend([r["image_id"] for r in batch])
+        vectors.append(z.cpu().numpy())
+    save_numpy("outputs/embeddings/image_vectors.npy", concat(vectors))
+    save_jsonl("outputs/embeddings/image_ids.jsonl", ids)
+\end{lstlisting}
+
+\subsection{查询编码脚本}
+
+文本查询和图片查询要分开编码，再写成统一格式。组合查询第一版可以先不做模型融合，先把文本和参考图分别检索，再做简单融合，后续再引入专门组合检索模型。
+
+\section{建立 FAISS baseline}
+
+\subsection{Flat baseline}
+
+先使用 \texttt{IndexFlatIP} 或 \texttt{IndexFlatL2} 建立精确检索上限。对于归一化 CLIP 向量，常用内积索引。
+
+\begin{lstlisting}[language=Python]
+import faiss
+import numpy as np
+
+xb = np.load("outputs/embeddings/image_vectors.npy").astype("float32")
+faiss.normalize_L2(xb)
+index = faiss.IndexFlatIP(xb.shape[1])
+index.add(xb)
+
+xq = np.load("outputs/embeddings/query_vectors.npy").astype("float32")
+faiss.normalize_L2(xq)
+scores, ids = index.search(xq, 10)
+\end{lstlisting}
+
+\subsection{HNSW baseline}
+
+当 Flat 变慢时，可以尝试 HNSW。先固定模型和数据，只调 \texttt{M} 和 \texttt{efSearch}。
+
+\begin{lstlisting}[language=Python]
+index = faiss.IndexHNSWFlat(d, 32, faiss.METRIC_INNER_PRODUCT)
+index.hnsw.efConstruction = 200
+index.add(xb)
+index.hnsw.efSearch = 64
+scores, ids = index.search(xq, 10)
+\end{lstlisting}
+
+\subsection{参数扫描}
+
+参数扫描的目标不是找到唯一最优点，而是画出召回、延迟和内存之间的曲线。HNSW 至少扫描 \texttt{efSearch}，IVF 至少扫描 \texttt{nprobe}，PQ 至少比较压缩前后召回损失。
+
+\begin{lstlisting}[language=Python]
+for ef in [16, 32, 64, 128, 256]:
+    index.hnsw.efSearch = ef
+    t0 = time.perf_counter()
+    scores, ids = index.search(xq, 10)
+    latency_ms = 1000 * (time.perf_counter() - t0) / len(xq)
+    metrics = evaluate(ids, relevance)
+    log_run({"efSearch": ef, "latency_ms": latency_ms, **metrics})
+\end{lstlisting}
+
+\section{评测脚本}
+
+\subsection{Recall@K}
+
+对每个查询，判断 Top-$K$ 是否包含相关图片。多个相关样本时，记录命中数量和第一个命中的位置。
+
+\begin{lstlisting}[language=Python]
+def recall_at_k(rankings, relevance, k):
+    hits = []
+    for qid, ranked_ids in rankings.items():
+        gold = {iid for iid, grade in relevance[qid].items() if grade > 0}
+        pred = set(ranked_ids[:k])
+        hits.append(len(pred & gold) / max(1, len(gold)))
+    return sum(hits) / len(hits)
+\end{lstlisting}
+
+\subsection{nDCG}
+
+如果相关性文件有 0/1/2 等级，可以同时计算 nDCG。这样能区分“部分相关排在前面”和“强相关排在前面”。
+
+\subsection{效率记录}
+
+每次实验记录平均延迟、P95、索引大小、构建时间和硬件。工程上，一个效果略低但延迟稳定、成本低的方案可能更适合上线。
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{最小实践路线的实验记录表}
+\label{tab:minimal-record}
+\begin{tabularx}{\textwidth}{lXXXX}
+\toprule
+阶段 & 必填记录 & 主要指标 & 常见问题 & 下一步 \\
+\midrule
+编码 & 模型、维度、归一化 & 向量生成成功率 & 坏图、预处理不一致 & 固定版本 \\
+索引 & 类型、参数、大小 & Recall@K、延迟 & 距离函数错配 & 画参数曲线 \\
+评测 & 查询、标签、协议 & mAP、nDCG & 标签噪声 & 抽样复核 \\
+上线 & QPS、P95、错误率 & 点击、转化 & 过滤漏召 & 监控分桶 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{错误案例报告}
+
+\subsection{人工检查}
+
+即使没有完整标签，也应抽样检查查询结果，并把错误结果分桶：文本理解错、视觉相似但语义错、语义对但属性错、过滤条件错、数据缺失。错误报告建议保存为 Markdown 或 HTML，每个查询展示文本、参考图、Top-10 缩略图、分数和错误分桶。
+
+\begin{lstlisting}[language=bash]
+reports/
+  run_20260504/
+    summary.md
+    bad_cases.csv
+    q_0001.html
+    q_0002.html
+\end{lstlisting}
+
+\subsection{最小报告字段}
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{错误案例报告字段}
+\label{tab:error-report-fields}
+\begin{tabularx}{\textwidth}{lXX}
+\toprule
+字段 & 示例 & 用途 \\
+\midrule
+\texttt{query\_id} & \texttt{q\_0001} & 定位查询 \\
+\texttt{query\_text} & red running shoe & 复查意图 \\
+rank & 1 & 定位错误位置 \\
+\texttt{image\_id} & \texttt{img\_000381} & 定位候选 \\
+score & 0.284 & 检查分数尺度 \\
+\texttt{error\_type} & 颜色错、类别对 & 分桶统计 \\
+action & 加 hard negative & 指导下一轮改进 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{升级路线}
+
+\subsection{加入重排序}
+
+对 Top-100 候选使用更强的图文模型或 cross encoder 重排。重排序前要保留召回列表，方便判断提升来自召回还是排序。不要在召回不足时直接调 reranker，否则可能只是把错误候选重新排列。
+
+\subsection{领域适配}
+
+当 baseline 在特定领域表现差时，先收集 hard negative，再考虑微调。不要在没有误差分桶的情况下盲目微调。领域适配至少要保留一份通用查询集，防止模型只在领域验证集上变好，却失去基本语义能力。
+
+\subsection{迁移到向量数据库}
+
+当需要服务化、增量更新、权限过滤和多租户时，可以把 FAISS baseline 迁移到 Milvus、Qdrant、Elasticsearch、Vespa 或 pgvector。迁移时保持同一评测集，确保系统变化没有引入召回回退。
+
+\section{实验项目验收规格}
+
+\path{experiments/minimal_clip_faiss/} 的最小验收标准如下：
+
+\begin{enumerate}
+  \item 能读取 \path{manifest.csv}、\path{queries.csv} 和 \path{relevance.csv}。
+  \item 能用一个开源 VLM 抽取图片和文本向量，并保存版本化输出。
+  \item 能构建 FAISS Flat 和 HNSW 两种索引。
+  \item 能输出 Recall@1、Recall@5、Recall@10、nDCG@10、平均延迟和 P95。
+  \item 能生成错误案例报告，至少包含 Top-10 结果和错误分桶字段。
+\end{enumerate}
+
+\engineeringnote{最小实践路线的价值在于可复现。只要 manifest、配置、索引参数、评测脚本和错误报告都能保存，后续每一次模型或系统升级才有可比较的基线。}

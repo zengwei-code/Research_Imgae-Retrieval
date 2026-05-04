@@ -1,0 +1,67 @@
+\chapter{表示学习基础}\label{chap:representation}
+
+\chaptergoal{掌握 embedding、距离函数、归一化、双塔模型、交叉编码器和 hard negative 的基本概念，理解“向量相似”与“业务相关”之间的差距。}
+
+\section{Embedding 是什么}
+
+\term{向量表示}{embedding}是把图片、文本或其他对象映射到 $\RR^d$ 中的过程。设图片或文本对象为 $x$，编码器为 $f_{\theta}$，则向量表示为
+\index{编码器}\index{向量空间}
+\begin{equation}
+  z = f_{\theta}(x), \quad z \in \RR^d .
+\end{equation}
+检索系统希望相关对象的向量距离更近，不相关对象的向量距离更远。这个目标听起来直接，但真实难点在于“相关”并不是一个纯数学概念。相同商品、相似风格、同一地点、同一疾病影像、同一视觉元素都可能被称为相关，但它们要求模型关注的信号不同。
+
+\section{相似度与距离}
+
+\subsection{余弦相似度}
+
+余弦相似度衡量两个向量方向的一致性：
+\index{余弦相似度}\index{cosine similarity}
+\begin{equation}
+  \operatorname{cos}(q,x)=\frac{q^\top x}{\norm{q}_2\norm{x}_2}.
+\end{equation}
+当向量都做 $L_2$ 归一化时，内积、余弦相似度和欧氏距离排序具有简单关系，因此很多视觉语言模型和向量索引会选择归一化向量加内积检索。
+
+\subsection{内积与最大内积搜索}
+
+最大内积搜索（Maximum Inner Product Search, MIPS）直接使用 $q^\top x$ 作为分数。内积保留了向量范数信息，可能表达置信度或流行度，也可能引入不稳定偏置。工程上要明确模型训练时使用的相似度和索引服务时使用的相似度是否一致。
+\index{最大内积搜索}\index{MIPS}
+
+\subsection{欧氏距离}
+
+欧氏距离定义为
+\begin{equation}
+  d(q,x)=\norm{q-x}_2 .
+\end{equation}
+传统局部特征和很多 ANN 算法最初以欧氏距离为默认目标。FAISS 同时支持内积和 $L_2$ 距离，并提供多种索引结构\citep{faissDocs,johnson2019billion}。
+
+\section{双塔模型与交叉编码器}
+
+\subsection{双塔模型}
+
+双塔模型（dual encoder）分别编码查询和候选，离线预先计算图库向量，在线只编码查询并做 ANN 检索。CLIP 和 ALIGN 都属于典型双塔视觉语言模型\citep{radford2021learning,jia2021scaling}。它的优点是快、可扩展、适合大规模召回；缺点是查询和候选之间缺少细粒度交互。
+\index{双塔模型}\index{dual encoder}
+
+\subsection{交叉编码器}
+
+交叉编码器（cross encoder）把查询和候选同时输入模型，让两者在 Transformer 层内交互。它通常更准确，但不能为每个候选提前离线编码，因此更适合作为 Top-$K$ 候选的重排序器。图片检索系统常用“双塔召回 + 交叉模型精排”的组合。
+\index{交叉编码器}\index{cross encoder}
+
+\subsection{Late interaction}
+
+Late interaction 介于双塔和交叉编码器之间。它保留 token 或 patch 级向量，在检索后用更细粒度的相似度聚合。文本检索中的 ColBERT 是代表性例子\citep{khattab2020colbert}，图片检索也可以借鉴这种思想，把全局向量召回与局部 patch 匹配结合起来。
+
+\section{对比学习与负样本}
+
+视觉语言模型常用对比学习，把同一图文对作为正样本，把 batch 内其他样本作为负样本。CLIP 的训练目标可以写成图到文和文到图两个方向的交叉熵损失\citep{radford2021learning}。SigLIP 用 sigmoid loss 替代 softmax 对比损失，改善了大规模训练中的 batch size 依赖\citep{zhai2023sigmoid}。
+
+负样本质量会显著影响检索模型。随机负样本容易过于简单，模型很快学会区分；硬负样本（hard negative）更接近真实错误，因为它们视觉上或语义上相似但不是正确答案。例如“红色跑鞋”和“红色休闲鞋”可能是商品检索中的硬负样本。
+\index{硬负样本}\index{hard negative}
+
+\section{相似不等于相关}
+
+图片检索最容易误解的一点是：向量相似并不自动等于用户相关。两张图片可能颜色和构图接近，但商品不同；也可能视觉差异很大，但属于同一地点或同一疾病阶段。系统必须把模型相似度、业务规则、元数据和用户反馈合在一起看。
+
+\engineeringnote{每次切换编码模型，都要同时记录向量维度、归一化策略、距离函数、预处理流程和索引参数。否则后续指标变化很难归因。}
+
+\needwrite{后续补充：温度参数、batch size、in-batch negatives、图像增强、文本 prompt 模板和多语言文本编码的专门小节。}

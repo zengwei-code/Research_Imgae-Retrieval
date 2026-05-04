@@ -1,0 +1,121 @@
+\chapter{文搜图与视觉语言预训练}\label{chap:text-image}
+
+\chaptergoal{理解 CLIP 系列模型为什么能支撑通用文搜图，掌握数据规模、训练目标、prompt、负样本、领域偏移和多语言查询对检索的影响。}
+
+\section{章节导读}
+
+文搜图的核心是跨模态对齐\index{跨模态对齐}。模型必须把“红色跑车”和对应图片放到同一个向量空间中，同时把视觉上相近但语义不符的图片分开。视觉语言模型\index{视觉语言模型}把这种能力从特定数据集扩展到开放域场景，但开放域能力不等于所有领域都可靠。真实系统仍然要处理 prompt、中文查询、细粒度属性、领域数据、负样本和重排序。
+
+\section{双塔对比学习的基本范式}
+
+文搜图常用双塔结构：图像编码器输出 $z_i$，文本编码器输出 $z_t$，再用内积或余弦相似度排序。双塔的优势是可扩展：图库图片向量可以离线抽取，在线只需要编码文本查询并访问向量索引。缺点是文本和图片只在最终向量层比较，细粒度交互能力弱。
+
+CLIP 使用大规模图文对进行对比学习，并展示了强大的零样本迁移能力\citep{radford2021learning}。ALIGN 使用更大规模、噪声更高的 web 图文数据，强调规模化弱监督训练\citep{jia2021scaling}。这两条路线共同确立了“web 图文数据 + 双塔对比学习 + 零样本迁移”的基础范式。
+
+\section{CLIP、ALIGN、BLIP、OpenCLIP 和 SigLIP}
+
+\subsection{CLIP}
+
+CLIP 的训练目标同时优化图到文和文到图两个方向的对比损失。对检索系统来说，CLIP 最大的工程价值是接口简单：给定文本和图片，得到同维度 embedding，再用向量检索即可。它适合作为第一版文搜图 baseline，但在细粒度属性、OCR、专业领域和中文查询上可能出现偏差。
+
+\subsection{ALIGN}
+
+ALIGN 的关键经验是：大规模 noisy 图文对可以抵消一部分标注质量不足\citep{jia2021scaling}。这对工程实践有启发：领域内 caption 不一定要完美，但数量、覆盖面、清洗策略和 hard negative 会显著影响模型效果。弱监督不是不清洗，而是把清洗成本放到数据规模、过滤规则和评测闭环中平衡。
+
+\subsection{BLIP 和 BLIP-2}
+
+BLIP 统一了视觉语言理解和生成，并通过 bootstrapping 改善 noisy caption 的训练质量\citep{li2022blip}。BLIP-2 使用冻结图像编码器和大语言模型，通过轻量桥接模块连接视觉和语言能力\citep{li2023blip2}。在检索系统中，BLIP 系列常用于 caption 生成、候选解释、辅助 rerank，而不一定直接替代双塔召回。
+
+\subsection{OpenCLIP}
+
+OpenCLIP 和 LAION 数据推动了 CLIP 复现和开源生态\citep{schuhmann2022laion,cherti2023reproducible}。工程实践中常用 OpenCLIP 作为 baseline，因为模型权重、训练配置和工具链更容易获得。选择 OpenCLIP 模型时，要记录模型名、训练数据、输入分辨率、向量维度、tokenizer 和 license。
+
+\subsection{SigLIP 与 SigLIP 2}
+
+SigLIP 用 sigmoid loss 改造图文对比学习，减少对超大 batch softmax 的依赖\citep{zhai2023sigmoid}。SigLIP 2 进一步强调多语言、语义理解、定位和 dense features\citep{tschiannen2025siglip2}。对中文文搜图和跨语言图库，SigLIP 2 这类多语言模型值得作为强 baseline，但仍要用领域查询集验证。
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{常见视觉语言模型在文搜图中的适用边界}
+\label{tab:vlm-retrieval-models}
+\begin{tabularx}{\textwidth}{lXXXX}
+\toprule
+模型 & 训练信号 & 是否生成式 & 检索适用点 & 工程注意点 \\
+\midrule
+CLIP & 图文对比学习 & 否 & 通用文搜图、零样本 baseline & prompt 和领域偏移敏感 \\
+ALIGN & noisy web 图文对 & 否 & 大规模弱监督经验 & 论文经验多，开源权重选择少 \\
+BLIP & 对比、匹配、生成 & 是 & caption、rerank、解释 & 召回成本高于双塔 \\
+OpenCLIP & LAION 等开源数据 & 否 & 可复现 baseline & 需记录模型和数据版本 \\
+SigLIP & sigmoid 图文损失 & 否 & 高效对比学习 & 分数尺度需单独校准 \\
+SigLIP 2 & 多语言 VLM 训练 & 部分能力 & 中文和跨语言文搜图 & 仍需领域评测 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{训练目标比较}
+
+\subsection{Softmax 对比损失}
+
+CLIP 式 softmax 对比损失把 batch 内其他图文对作为负样本。优点是目标清晰、训练稳定、检索接口直接；缺点是负样本主要来自 batch，batch size 和数据混合策略会影响学习信号。对长尾类别和细粒度属性，随机 in-batch negative 往往不够。
+
+\subsection{Sigmoid loss}
+
+Sigmoid loss 把图文匹配看作多标签二分类问题，可以降低对全局 softmax 归一化的依赖\citep{zhai2023sigmoid}。工程上要注意：不同训练目标输出的相似度分布可能不同，阈值、融合权重和 rerank 分数不能直接照搬。
+
+\subsection{Image-text matching 和 captioning}
+
+Image-text matching 让模型判断图文是否匹配，captioning 让模型生成描述。它们通常比纯双塔对比学习有更强交互或语言能力，但召回成本更高。常见系统做法是：双塔模型负责大规模召回，匹配模型或生成模型负责 Top-$K$ rerank、解释和错误分析。
+
+\section{Prompt、负样本和领域适配}
+
+\subsection{Prompt}
+\index{prompt}
+
+文本 prompt 会改变检索空间中的查询位置。直接输入“红色跑鞋”和输入“一张商品图，展示一双红色跑鞋”可能得到不同结果。prompt 设计应遵守三个原则：第一，和图库风格一致；第二，包含关键属性但不过度限制；第三，在验证集上比较模板，而不是凭主观选择。
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{不同场景的 prompt 设计思路}
+\label{tab:prompt-patterns}
+\begin{tabularx}{\textwidth}{lXX}
+\toprule
+场景 & 推荐模板 & 风险 \\
+\midrule
+商品 & 一张商品图，展示\{品牌/类别/属性\} & 过度依赖商品拍摄风格 \\
+图库素材 & 一张高质量照片，主题是\{内容\} & 可能偏向摄影美学 \\
+医学 & 一张\{模态\}医学图像，表现\{病灶/结构\} & 通用 VLM 可能缺领域知识 \\
+遥感 & 一张遥感图像，包含\{地物/场景\} & 尺度和俯视视角偏移 \\
+中文查询 & 中文原句和英文翻译各检一次再融合 & 翻译可能丢失专名和属性 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Hard negative}
+
+hard negative 是区分相似类别和细粒度属性的关键。没有 hard negative 时，模型可能只学会粗粒度类别。构造 hard negative 的常见方法包括：同类目不同属性、同品牌不同型号、caption 相似但图片不符、图片相似但文本不符、线上高分误召回样本。
+
+\subsection{领域适配}
+
+通用 VLM 在自然图像上表现好，不代表它能直接处理工业缺陷图、医学图像、遥感图或电商细粒度属性。领域适配的顺序应是：先做错误分桶，再补领域 prompt 和 hard negative，然后尝试轻量微调，最后才考虑从头训练。没有评测集的微调很容易把通用能力调坏。
+
+\section{多语言和中文文搜图}
+
+中文文搜图有三种常见路线。第一，直接使用支持中文的多语言 VLM，例如 SigLIP 2 这类模型\citep{tschiannen2025siglip2}。第二，把中文查询翻译为英文，再使用英文能力强的模型。第三，中文原句、英文翻译、关键词抽取多路召回后融合。实践中第三种路线更稳，因为它能同时保留中文专名和英文模型优势。
+
+多语言评测要单独构造查询集。不能只把英文 benchmark 翻译成中文，因为中文用户的表达方式、商品属性顺序、口语省略和专名写法都不同。多语言检索还要记录 tokenizer 截断、繁简体、大小写、单位和数字格式。
+
+\section{模型选择流程}
+
+第一版系统可以按以下顺序选择模型：
+
+\begin{enumerate}
+  \item 用 OpenCLIP 或 SigLIP 建立统一 baseline，固定向量维度和距离函数。
+  \item 在同一评测集上比较中文原句、英文翻译和 prompt 模板。
+  \item 抽样 Top-10 错误，判断问题是语义、细粒度属性、OCR、领域知识还是索引漏召。
+  \item 如果召回不够，补 hard negative 或领域数据；如果排序不够，再加 rerank。
+  \item 上线前同时记录 Recall@K、nDCG、P95、索引大小和空结果率。
+\end{enumerate}
+
+\engineeringnote{视觉语言模型的名字不是完整实验配置。文搜图实验必须记录权重版本、输入分辨率、文本长度、prompt 模板、向量归一化、距离函数和索引类型。}
